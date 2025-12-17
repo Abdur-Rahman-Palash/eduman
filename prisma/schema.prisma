@@ -1,0 +1,579 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  TRIAL
+  PAUSED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+  PAUSED
+}
+
+enum InstructorApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum LessonType {
+  VIDEO
+  QUIZ
+  ASSIGNMENT
+  READING
+  DISCUSSION
+}
+
+// Main Models
+
+// User with authentication & profile
+model User {
+  id                    String                  @id @default(cuid())
+  email                 String                  @unique
+  name                  String
+  image                 String?
+  bio                   String?
+  role                  UserRole                @default(STUDENT)
+  emailVerified         DateTime?
+  phone                 String?
+  dateOfBirth           DateTime?
+  address               String?
+  city                  String?
+  state                 String?
+  country               String?
+  zipCode               String?
+  
+  // Authentication
+  password              String?
+  accounts              Account[]
+  sessions              Session[]
+  
+  // Relationships
+  courses               Course[]                @relation("InstructorCourses")
+  enrollments           Enrollment[]            @relation("StudentEnrollments")
+  submissions           AssignmentSubmission[]  @relation("StudentAssignments")
+  progress              LessonProgress[]        @relation("StudentProgress")
+  discussions           DiscussionPost[]        @relation("AuthorDiscussions")
+  replies               DiscussionReply[]       @relation("AuthorReplies")
+  subscription          Subscription?           @relation("UserSubscription")
+  payments              Payment[]               @relation("UserPayments")
+  certificates          Certificate[]           @relation("StudentCertificates")
+  feedback              CourseFeedback[]        @relation("StudentFeedback")
+  notifications         Notification[]          @relation("NotificationRecipient")
+  instructorApplication InstructorApplication? @relation("UserInstructorApplication")
+  
+  // Moderation
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  deletedAt             DateTime?
+  
+  @@index([email])
+  @@index([role])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// NextAuth Account linking
+model Account {
+  id                    String                  @id @default(cuid())
+  userId                String
+  type                  String
+  provider              String
+  providerAccountId     String
+  refresh_token         String?                 @db.Text
+  access_token          String?                 @db.Text
+  expires_at            Int?
+  token_type            String?
+  scope                 String?
+  id_token              String?                 @db.Text
+  session_state         String?
+  
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+// NextAuth Session
+model Session {
+  id                    String                  @id @default(cuid())
+  sessionToken          String                  @unique
+  userId                String
+  expires               DateTime
+  
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+}
+
+// Email verification token
+model VerificationToken {
+  identifier            String
+  token                 String                  @unique
+  expires               DateTime
+  
+  @@unique([identifier, token])
+}
+
+// Subscription Management
+model Subscription {
+  id                    String                  @id @default(cuid())
+  userId                String                  @unique
+  stripeCustomerId      String?                 @unique
+  stripeSubscriptionId  String?                 @unique
+  stripePriceId         String?
+  status                SubscriptionStatus      @default(TRIAL)
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  trialEndsAt           DateTime?
+  canceledAt            DateTime?
+  
+  user                  User                    @relation("UserSubscription", fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([stripeCustomerId])
+  @@index([status])
+}
+
+// Payment Records
+model Payment {
+  id                    String                  @id @default(cuid())
+  userId                String
+  stripePaymentIntentId String?                 @unique
+  amount                Int
+  currency              String                  @default("USD")
+  status                PaymentStatus           @default(PENDING)
+  description           String?
+  courseId              String?
+  
+  user                  User                    @relation("UserPayments", fields: [userId], references: [id], onDelete: Cascade)
+  course                Course?                 @relation("CoursePayments", fields: [courseId], references: [id])
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}
+
+// Courses
+model Course {
+  id                    String                  @id @default(cuid())
+  title                 String
+  slug                  String                  @unique
+  description           String?                 @db.Text
+  instructorId          String
+  image                 String?
+  price                 Int                     @default(0)
+  currency              String                  @default("USD")
+  category              String
+  level                 String                  @default("BEGINNER")
+  language              String                  @default("en")
+  status                CourseStatus            @default(DRAFT)
+  isPaid                Boolean                 @default(false)
+  isFeatured            Boolean                 @default(false)
+  enrollmentCount       Int                     @default(0)
+  rating                Float?                  @default(0)
+  ratingCount           Int                     @default(0)
+  
+  // SEO
+  metaTitle             String?
+  metaDescription       String?
+  metaKeywords          String?
+  
+  instructor            User                    @relation("InstructorCourses", fields: [instructorId], references: [id], onDelete: Cascade)
+  modules               CourseModule[]          @relation("CourseModules")
+  enrollments           Enrollment[]            @relation("CourseEnrollments")
+  feedback              CourseFeedback[]        @relation("CourseFeedback")
+  payments              Payment[]               @relation("CoursePayments")
+  discussions           DiscussionPost[]
+  certificates          Certificate[]
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  deletedAt             DateTime?
+  
+  @@index([instructorId])
+  @@index([category])
+  @@index([status])
+  @@index([slug])
+  @@index([createdAt])
+  @@index([isFeatured])
+  @@map("courses")
+}
+
+// Course Modules/Sections
+model CourseModule {
+  id                    String                  @id @default(cuid())
+  courseId              String
+  title                 String
+  description           String?
+  order                 Int
+  duration              Int?                    // in minutes
+  
+  course                Course                  @relation("CourseModules", fields: [courseId], references: [id], onDelete: Cascade)
+  lessons               Lesson[]                @relation("ModuleLessons")
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([courseId])
+  @@unique([courseId, order])
+}
+
+// Lessons
+model Lesson {
+  id                    String                  @id @default(cuid())
+  moduleId              String
+  title                 String
+  description           String?                 @db.Text
+  type                  LessonType              @default(VIDEO)
+  content               String?                 @db.Text
+  videoUrl              String?
+  duration              Int?                    // in minutes
+  order                 Int
+  isPublished           Boolean                 @default(false)
+  
+  module                CourseModule            @relation("ModuleLessons", fields: [moduleId], references: [id], onDelete: Cascade)
+  progress              LessonProgress[]        @relation("LessonProgress")
+  quizzes               Quiz[]                  @relation("LessonQuizzes")
+  assignments           Assignment[]            @relation("LessonAssignments")
+  resources             LessonResource[]        @relation("LessonResources")
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([moduleId])
+  @@unique([moduleId, order])
+}
+
+// Lesson Resources (PDFs, docs, etc)
+model LessonResource {
+  id                    String                  @id @default(cuid())
+  lessonId              String
+  title                 String
+  type                  String                  // PDF, DOC, LINK, etc
+  url                   String
+  
+  lesson                Lesson                  @relation("LessonResources", fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  createdAt             DateTime                @default(now())
+  
+  @@index([lessonId])
+}
+
+// Student Progress on Lessons
+model LessonProgress {
+  id                    String                  @id @default(cuid())
+  userId                String
+  lessonId              String
+  isCompleted           Boolean                 @default(false)
+  progress              Float                   @default(0)
+  minutesWatched        Int                     @default(0)
+  
+  user                  User                    @relation("StudentProgress", fields: [userId], references: [id], onDelete: Cascade)
+  lesson                Lesson                  @relation("LessonProgress", fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  completedAt           DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@unique([userId, lessonId])
+  @@index([userId])
+  @@index([lessonId])
+}
+
+// Course Enrollment
+model Enrollment {
+  id                    String                  @id @default(cuid())
+  userId                String
+  courseId              String
+  status                EnrollmentStatus        @default(ACTIVE)
+  progress              Float                   @default(0)
+  completionDate        DateTime?
+  
+  user                  User                    @relation("StudentEnrollments", fields: [userId], references: [id], onDelete: Cascade)
+  course                Course                  @relation("CourseEnrollments", fields: [courseId], references: [id], onDelete: Cascade)
+  
+  enrolledAt            DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+  @@index([status])
+}
+
+// Quizzes
+model Quiz {
+  id                    String                  @id @default(cuid())
+  lessonId              String
+  title                 String
+  description           String?
+  passingScore          Int                     @default(70)
+  timeLimit             Int?                    // in minutes
+  isPublished           Boolean                 @default(false)
+  order                 Int
+  
+  lesson                Lesson                  @relation("LessonQuizzes", fields: [lessonId], references: [id], onDelete: Cascade)
+  questions             QuizQuestion[]          @relation("QuizQuestions")
+  attempts              QuizAttempt[]           @relation("QuizAttempts")
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([lessonId])
+}
+
+// Quiz Questions
+model QuizQuestion {
+  id                    String                  @id @default(cuid())
+  quizId                String
+  question              String
+  type                  String                  @default("MULTIPLE_CHOICE")
+  order                 Int
+  points                Int                     @default(1)
+  
+  quiz                  Quiz                    @relation("QuizQuestions", fields: [quizId], references: [id], onDelete: Cascade)
+  options               QuizOption[]            @relation("QuestionOptions")
+  answers               QuizAnswer[]            @relation("QuestionAnswers")
+  
+  @@index([quizId])
+}
+
+// Quiz Answer Options
+model QuizOption {
+  id                    String                  @id @default(cuid())
+  questionId            String
+  text                  String
+  isCorrect             Boolean                 @default(false)
+  order                 Int
+  
+  question              QuizQuestion            @relation("QuestionOptions", fields: [questionId], references: [id], onDelete: Cascade)
+  answers               QuizAnswer[]            @relation("OptionAnswers")
+  
+  @@index([questionId])
+}
+
+// Student Quiz Attempts
+model QuizAttempt {
+  id                    String                  @id @default(cuid())
+  quizId                String
+  userId                String
+  score                 Float?
+  passed                Boolean                 @default(false)
+  startedAt             DateTime
+  completedAt           DateTime?
+  
+  quiz                  Quiz                    @relation("QuizAttempts", fields: [quizId], references: [id], onDelete: Cascade)
+  answers               QuizAnswer[]            @relation("AttemptAnswers")
+  
+  @@unique([quizId, userId])
+  @@index([userId])
+}
+
+// Student Quiz Answers
+model QuizAnswer {
+  id                    String                  @id @default(cuid())
+  attemptId             String
+  questionId            String
+  selectedOptionId      String?
+  
+  attempt               QuizAttempt             @relation("AttemptAnswers", fields: [attemptId], references: [id], onDelete: Cascade)
+  question              QuizQuestion            @relation("QuestionAnswers", fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption        QuizOption?             @relation("OptionAnswers", fields: [selectedOptionId], references: [id])
+  
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+// Assignments
+model Assignment {
+  id                    String                  @id @default(cuid())
+  lessonId              String
+  title                 String
+  description           String?                 @db.Text
+  dueDate               DateTime?
+  maxScore              Int                     @default(100)
+  isPublished           Boolean                 @default(false)
+  
+  lesson                Lesson                  @relation("LessonAssignments", fields: [lessonId], references: [id], onDelete: Cascade)
+  submissions           AssignmentSubmission[]  @relation("AssignmentSubmissions")
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([lessonId])
+}
+
+// Assignment Submissions
+model AssignmentSubmission {
+  id                    String                  @id @default(cuid())
+  assignmentId          String
+  userId                String
+  content               String?                 @db.Text
+  attachmentUrl         String?
+  score                 Int?
+  feedback              String?                 @db.Text
+  status                String                  @default("PENDING")
+  
+  assignment            Assignment              @relation("AssignmentSubmissions", fields: [assignmentId], references: [id], onDelete: Cascade)
+  student               User                    @relation("StudentAssignments", fields: [userId], references: [id], onDelete: Cascade)
+  
+  submittedAt           DateTime                @default(now())
+  gradedAt              DateTime?
+  updatedAt             DateTime                @updatedAt
+  
+  @@unique([assignmentId, userId])
+  @@index([assignmentId])
+  @@index([userId])
+  @@index([status])
+}
+
+// Course Feedback/Reviews
+model CourseFeedback {
+  id                    String                  @id @default(cuid())
+  courseId              String
+  userId                String
+  rating                Int
+  comment              String?                 @db.Text
+  
+  course                Course                  @relation("CourseFeedback", fields: [courseId], references: [id], onDelete: Cascade)
+  user                  User                    @relation("StudentFeedback", fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@unique([courseId, userId])
+  @@index([courseId])
+  @@index([userId])
+}
+
+// Discussion Forum
+model DiscussionPost {
+  id                    String                  @id @default(cuid())
+  courseId              String
+  authorId              String
+  title                 String
+  content               String                  @db.Text
+  isAnswered            Boolean                 @default(false)
+  viewCount             Int                     @default(0)
+  
+  course                Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  author                User                    @relation("AuthorDiscussions", fields: [authorId], references: [id], onDelete: Cascade)
+  replies               DiscussionReply[]       @relation("PostReplies")
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([courseId])
+  @@index([authorId])
+}
+
+// Discussion Replies
+model DiscussionReply {
+  id                    String                  @id @default(cuid())
+  postId                String
+  authorId              String
+  content               String                  @db.Text
+  isAcceptedAnswer      Boolean                 @default(false)
+  
+  post                  DiscussionPost          @relation("PostReplies", fields: [postId], references: [id], onDelete: Cascade)
+  author                User                    @relation("AuthorReplies", fields: [authorId], references: [id], onDelete: Cascade)
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([postId])
+  @@index([authorId])
+}
+
+// Certificates
+model Certificate {
+  id                    String                  @id @default(cuid())
+  userId                String
+  courseId              String
+  certificateNumber     String                  @unique
+  issueDate             DateTime
+  
+  student               User                    @relation("StudentCertificates", fields: [userId], references: [id], onDelete: Cascade)
+  course                Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, courseId])
+  @@index([userId])
+}
+
+// Notifications
+model Notification {
+  id                    String                  @id @default(cuid())
+  userId                String
+  type                  String
+  title                 String
+  message               String                  @db.Text
+  data                  String?                 @db.Text
+  read                  Boolean                 @default(false)
+  
+  user                  User                    @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt             DateTime                @default(now())
+  
+  @@index([userId])
+  @@index([read])
+}
+
+// Instructor Application
+model InstructorApplication {
+  id                    String                  @id @default(cuid())
+  userId                String                  @unique
+  name                  String
+  profileImage          String?
+  experienceLevel       String                  @default("BEGINNER")
+  title                 String
+  category              String
+  status                InstructorApplicationStatus @default(PENDING)
+  rejectionReason       String?
+  
+  user                  User                    @relation("UserInstructorApplication", fields: [userId], references: [id], onDelete: Cascade)
+  
+  appliedAt             DateTime                @default(now())
+  reviewedAt            DateTime?
+  updatedAt             DateTime                @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+}

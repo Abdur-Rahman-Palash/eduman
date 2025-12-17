@@ -1,36 +1,255 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# EduManage - Enterprise SaaS Learning Management System
 
-## Getting Started
+A production-ready, scalable Learning Management System (LMS) built with Next.js 14 App Router, designed for instructors, students, and administrators.
 
-First, run the development server:
+## 🎯 Overview
+
+EduManage is a comprehensive SaaS platform for creating, managing, and selling online courses. It features:
+
+- **Multi-role system**: SUPER_ADMIN, ADMIN, INSTRUCTOR, STUDENT
+- **Complete course management**: Modules, lessons, quizzes, assignments
+- **Student enrollment & progress tracking**
+- **Integrated Stripe payments** for course monetization
+- **Discussion forums** for student collaboration
+- **Analytics dashboard** for insights
+- **Certificates** upon course completion
+- **Fully responsive** mobile-first design
+- **SEO optimized** with metadata
+
+## 🚀 Tech Stack
+
+- **Framework**: Next.js 14 (App Router)
+- **Language**: JavaScript/JSX (no TypeScript)
+- **Database**: PostgreSQL (Neon)
+- **ORM**: Prisma
+- **Authentication**: NextAuth.js v5
+- **Payments**: Stripe
+- **Styling**: Tailwind CSS v4
+- **UI Components**: Radix UI + shadcn/ui patterns
+- **Forms**: React Hook Form
+- **State Management**: TanStack Query (React Query)
+- **Hosting**: Vercel (Recommended)
+
+## 📦 Quick Start
+
+### Prerequisites
+- Node.js 18+
+- PostgreSQL database (free at [neon.tech](https://neon.tech))
+- Stripe account (free at [stripe.com](https://stripe.com))
+
+### Installation
 
 ```bash
+# Clone repository
+git clone https://github.com/yourusername/eduman.git
+cd eduman
+
+# Install dependencies
+npm install
+
+# Setup environment variables
+cp .env.example .env.local
+
+# Configure Neon PostgreSQL, Stripe, and NextAuth in .env.local
+
+# Initialize database
+npx prisma migrate dev
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## 📖 Documentation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See [SETUP.md](./SETUP.md) for comprehensive setup and configuration guide.
 
-## Learn More
+## 🏗️ Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+app/
+  ├── api/              # API routes
+  ├── actions/          # Server actions
+  ├── components/       # React components
+  ├── auth/             # Authentication pages
+  ├── dashboard/        # Student dashboard
+  ├── courses/          # Course pages
+  ├── instructor/       # Instructor pages
+  ├── admin/            # Admin panel
+  ├── layout.js         # Root layout
+  ├── page.js           # Home page
+  └── globals.css       # Global styles
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+lib/
+  ├── auth.js           # NextAuth config
+  ├── prisma.js         # Prisma client
+  ├── stripe.js         # Stripe client
+  └── hooks/            # Custom hooks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+prisma/
+  └── schema.prisma     # Database schema
 
-## Deploy on Vercel
+middleware.js           # Route protection
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 👥 User Roles
+
+| Role | Capabilities |
+|------|-------------|
+| **STUDENT** | Enroll, learn, submit work, discuss |
+| **INSTRUCTOR** | Create/manage courses, track students |
+| **ADMIN** | Moderate content, manage users |
+| **SUPER_ADMIN** | Full system access |
+
+## 🔐 Security Features
+
+- ✅ Bcryptjs password hashing
+- ✅ NextAuth.js authentication
+- ✅ Middleware-based route protection
+- ✅ Role-based access control (RBAC)
+- ✅ Prisma ORM for SQL injection prevention
+- ✅ CSRF protection
+- ✅ Environment variable validation
+- ✅ Secure session management
+
+## 💳 Payment Integration
+
+Stripe integration for:
+- Course purchases
+- Subscription management
+- Payment history
+- Automated invoicing
+- Webhook handling
+
+## 📊 Analytics
+
+- Student progress tracking
+- Course enrollment metrics
+- Instructor earnings
+- Platform-wide insights
+- Custom report generation
+
+## 🎨 UI/UX Features
+
+- Professional dark/light themes
+- Mobile-responsive design
+- Accessibility (WCAG 2.1)
+- Smooth animations
+- Modern component library
+- Loading states and error handling
+
+## 🚀 Deployment
+
+**SaaS-Ready MVP** - Deploy to Vercel in minutes!
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for complete deployment guide.
+
+Quick steps:
+1. Push code to GitHub
+2. Import project in Vercel
+3. Add environment variables
+4. Run database migrations
+5. Configure Stripe webhook
+
+**Production-Ready Features:**
+- ✅ Optimized for Vercel Edge Network
+- ✅ Serverless functions configured
+- ✅ Database connection pooling
+- ✅ Security headers enabled
+- ✅ Environment variable management
+- ✅ Automated builds and deployments
+4. Deploy automatically
+
+See [SETUP.md](./SETUP.md) for detailed deployment guide.
+
+## 📝 Environment Variables
+
+Required environment variables:
+```
+DATABASE_URL              # PostgreSQL connection string
+NEXTAUTH_URL             # Your app URL
+NEXTAUTH_SECRET          # Random 32+ character secret
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET
+```
+
+Optional:
+```
+GITHUB_ID, GITHUB_SECRET
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+SENDGRID_API_KEY
+```
+
+See `.env.example` for all options.
+
+## 🧪 Testing
+
+```bash
+npm run test
+npm run test:coverage
+```
+
+## 📚 Key Features Implemented
+
+### Authentication
+- [x] Email/password signup
+- [x] Email/password signin
+- [x] OAuth (Google, GitHub)
+- [x] Session management
+- [x] Password reset flow
+- [x] Account verification
+
+### Courses
+- [x] Create & publish courses
+- [x] Organize with modules
+- [x] Multiple lesson types
+- [x] Categories & levels
+- [x] Search & filtering
+- [x] Student reviews
+
+### Learning
+- [x] Progress tracking
+- [x] Quizzes with scoring
+- [x] Assignments
+- [x] Certificates
+- [x] Discussion forums
+- [x] Resource downloads
+
+### Payments
+- [x] Stripe integration
+- [x] Course purchases
+- [x] Subscriptions
+- [x] Payment history
+- [x] Invoice generation
+
+### Admin
+- [x] User management
+- [x] Content moderation
+- [x] Analytics dashboard
+- [x] Payment management
+- [x] System settings
+
+## 🤝 Contributing
+
+Contributions welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md)
+
+## 📄 License
+
+MIT License - see [LICENSE](./LICENSE)
+
+## 💬 Support
+
+- 📧 Email: support@eduman.app
+- 🐛 Issues: [GitHub Issues](https://github.com/yourusername/eduman/issues)
+- 💬 Discussions: [GitHub Discussions](https://github.com/yourusername/eduman/discussions)
+
+## 🙏 Acknowledgments
+
+Built with [Next.js](https://nextjs.org/), [Prisma](https://www.prisma.io/), [NextAuth.js](https://next-auth.js.org/), [Stripe](https://stripe.com/), and [Tailwind CSS](https://tailwindcss.com/).
+
+---
+
+**Ready to launch your online learning platform? Start with EduManage! 🚀**
